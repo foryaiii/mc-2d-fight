@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>双人横版格斗对战｜优化键位</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background: #000;
+            color: #fff;
+            padding: 12px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #4cc9f0;
+            margin-bottom: 12px;
+            font-size: clamp(20px,4vw,28px);
+        }
+        .top-btn-group{
+            display:flex;
+            gap:10px;
+            justify-content:center;
+            margin-bottom:12px;
+            flex-wrap:wrap;
+        }
+        .top-btn{
+            padding:6px 14px;
+            border:none;
+            border-radius:6px;
+            background:#0077b6;
+            color:white;
+            cursor:pointer;
+        }
+        .top-btn:hover{opacity:0.85}
+
+        /* 游戏画布 */
+        .game-canvas-wrap{
+            width:100%;
+            height:320px;
+            border:3px solid #0f3460;
+            border-radius:10px;
+            overflow:hidden;
+            position:relative;
+            margin-bottom:16px;
+        }
+        #gameCanvas{
+            width:100%;
+            height:100%;
+            object-fit:cover;
+            background:url('https://picsum.photos/id/1039/1600/900') center/cover no-repeat;
+        }
+        .float-text-layer{
+            position:absolute;
+            inset:0;
+            pointer-events:none;
+            z-index:2;
+        }
+        .float-dmg{
+            position:absolute;
+            font-size:28px;
+            font-weight:bold;
+            text-shadow:0 0 3px #000;
+            animation:floatUp 0.9s ease-out forwards;
+        }
+        .float-heal{color:#52b788}
+        .float-hurt{color:#ff4444}
+        @keyframes floatUp{
+            0{opacity:1;transform:translateY(0)}
+            100{opacity:0;transform:translateY(-70px)}
+        }
+
+        /* 操作提示 */
+        .tip-box{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:14px;
+            margin-bottom:16px;
+        }
+        @media(max-width:700px){
+            .tip-box{grid-template-columns:1fr}
+        }
+        .tip-card{
+            background:rgba(15,52,96,0.9);
+            padding:10px;
+            border-radius:10px;
+        }
+        .tip-A h3{color:#52b788;margin-bottom:6px}
+        .tip-B h3{color:#f72585;margin-bottom:6px}
+        .tip-card p{font-size:14px;line-height:1.6}
+
+        /* 角色状态面板 */
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom:16px;
+        }
+        @media(max-width:700px){
+            .container{grid-template-columns:1fr;}
+        }
+        .card {
+            background: rgba(22, 33, 62, 0.9);
+            border-radius: 12px;
+            padding:14px;
+            border:2px solid #0f3460;
+            display:flex;
+            gap:12px;
+            align-items:flex-start;
+        }
+        .avatar{
+            width:70px;
+            height:70px;
+            border-radius:8px;
+            object-fit:cover;
+            flex-shrink:0;
+        }
+        .playerA-title{color:#52b788}
+        .playerB-title{color:#f72585}
+        .card-content{flex:1}
+        .card h2 {
+            margin-bottom:10px;
+            font-size:17px;
+        }
+        .bar-wrap {margin:8px 0;}
+        .bar-label {
+            display:flex;
+            justify-content:space-between;
+            margin-bottom:3px;
+            font-size:13px;
+        }
+        .bar-bg {
+            width:100%;
+            height:18px;
+            background:#222;
+            border-radius:9px;
+            overflow:hidden;
+        }
+        .hp-bar {
+            height:100%;
+            background:linear-gradient(90deg,#e63946,#ff6b6b);
+            transition:width 0.25s ease;
+        }
+        .shield-bar {
+            height:100%;
+            background:linear-gradient(90deg,#457b9d,#a8dadc);
+            transition:width 0.25s ease;
+        }
+        .energy-bar {
+            height:100%;
+            background:linear-gradient(90deg,#ffd166,#ffeead);
+            transition:width 0.25s ease;
+        }
+
+        /* 技能区域双人分开 */
+        .skill-wrap{
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:16px;
+            margin-bottom:16px;
+        }
+        @media(max-width:700px){
+            .skill-wrap{grid-template-columns:1fr;}
+        }
+        .skill-area {
+            background:rgba(15,52,96,0.9);
+            border-radius:12px;
+            padding:14px;
+        }
+        .skill-area h3 {
+            margin-bottom:10px;
+            color:#4cc9f0;
+            font-size:16px;
+        }
+        .skill-buttons {
+            display:grid;
+            grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
+            gap:8px;
+        }
+        .skill-btn {
+            padding:10px;
+            border:none;
+            border-radius:7px;
+            cursor:pointer;
+            font-size:13px;
+            font-weight:bold;
+            background:#2b4865;
+            color:white;
+            transition:0.2s;
+            display:flex;
+            align-items:center;
+            gap:6px;
+        }
+        .skill-btn img{width:24px;height:24px;border-radius:4px}
+        .skill-btn:hover {background:#4cc9f0;color:#000}
+        .skill-btn:disabled {background:#333;opacity:0.6;cursor:not-allowed}
+
+        /* 日志面板 */
+        .log-wrap{
+            display:grid;
+            grid-template-columns:2fr 1fr;
+            gap:14px;
+        }
+        @media(max-width:700px){
+            .log-wrap{grid-template-columns:1fr;}
+        }
+        .log-box, .history-box {
+            background:rgba(11,19,43,0.9);
+            padding:12px;
+            border-radius:10px;
+            height:180px;
+            overflow-y:auto;
+            border:1px solid #223b61;
+        }
+        .log-box h3, .history-box h3 {
+            margin-bottom:6px;
+            color:#a8dadc;
+            font-size:15px;
+        }
+        .log-item {
+            line-height:1.6;
+            padding:2px 0;
+            font-size:13px;
+        }
+        .damage {color:#ff6b6b}
+        .heal {color:#52b788}
+        .shield-text {color:#a8dadc}
+        .energy-text {color:#ffd166}
+        .playerA-log{color:#70e097}
+        .playerB-log{color:#ff7ab9}
+        .win {
+            font-size:22px;
+            text-align:center;
+            margin:12px 0;
+            font-weight:bold;
+            color:#52b788;
+        }
+        .lose {
+            font-size:22px;
+            text-align:center;
+            margin:12px 0;
+            font-weight:bold;
+            color:#e63946;
+        }
+
+        /* 关卡弹窗 */
+        .modal{
+            position:fixed;
+            inset:0;
+            background:rgba(0,0,0,0.75);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            z-index:999;
+        }
+        .modal-box{
+            background:#16213e;
+            padding:18px;
+            border-radius:12px;
+            min-width:280px;
+        }
+        .level-item{
+            display:block;
+            width:100%;
+            margin:7px 0;
+            padding:9px;
+            background:#2b4865;
+            border:none;
+            color:white;
+            border-radius:6px;
+            cursor:pointer;
+        }
+        .hide{display:none !important;}
+    </style>
+</head>
+<body>
+<h1>双人横版格斗对战｜优化顺手键位</h1>
+<div class="top-btn-group">
+    <button class="top-btn" id="restartBtn">重启战斗</button>
+    <button class="top-btn" id="saveBtn">保存存档</button>
+    <button class="top-btn" id="loadBtn">读取存档</button>
+    <button class="top-btn" id="levelBtn">切换难度</button>
+</div>
+
+<!-- 操作说明【已更新新键位】 -->
+<div class="tip-box">
+    <div class="tip-card tip-A">
+        <h3>玩家A（绿色 左手）</h3>
+        <p>移动：W(上) A(左) S(下) D(右)</p>
+        <p>技能1：Q｜技能2：E｜技能3：R｜回能：F</p>
+    </div>
+    <div class="tip-card tip-B">
+        <h3>玩家B（粉色 右手）</h3>
+        <p>移动：↑ ↓ ← →</p>
+        <p>技能1：U｜技能2：I｜技能3：O｜回能：P</p>
+    </div>
+</div>
+
+<!-- 游戏画布层 -->
+<div class="game-canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div class="float-text-layer" id="floatLayer"></div>
+</div>
+
+<!-- 难度弹窗 -->
+<div class="modal hide" id="levelModal">
+    <div class="modal-box">
+        <h3>选择对战伤害倍率</h3>
+        <div id="levelList"></div>
+        <button class="top-btn" style="margin-top:10px;width:100%" id="closeLevelModal">关闭</button>
+    </div>
+</div>
+
+<!-- 双方状态面板 -->
+<div class="container">
+    <div class="card">
+        <img class="avatar" src="https://picsum.photos/id/1005/100/100" alt="玩家A">
+        <div class="card-content">
+            <h2 class="playerA-title">👤 玩家A</h2>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>生命</span><span id="aHpText"></span></div>
+                <div class="bar-bg"><div class="hp-bar" id="aHpBar"></div></div>
+            </div>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>护盾</span><span id="aShieldText"></span></div>
+                <div class="bar-bg"><div class="shield-bar" id="aShieldBar"></div></div>
+            </div>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>能量</span><span id="aEnergyText"></span></div>
+                <div class="bar-bg"><div class="energy-bar" id="aEnergyBar"></div></div>
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <img class="avatar" src="https://picsum.photos/id/1062/100/100" alt="玩家B">
+        <div class="card-content">
+            <h2 class="playerB-title">👹 玩家B</h2>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>生命</span><span id="bHpText"></span></div>
+                <div class="bar-bg"><div class="hp-bar" id="bHpBar"></div></div>
+            </div>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>护盾</span><span id="bShieldText"></span></div>
+                <div class="bar-bg"><div class="shield-bar" id="bShieldBar"></div></div>
+            </div>
+            <div class="bar-wrap">
+                <div class="bar-label"><span>能量</span><span id="bEnergyText"></span></div>
+                <div class="bar-bg"><div class="energy-bar" id="bEnergyBar"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 技能按钮区【按钮文字同步更新键位】 -->
+<div class="skill-wrap">
+    <div class="skill-area">
+        <h3>玩家A技能 Q/E/R | F回能</h3>
+        <div class="skill-buttons" id="skillBoxA"></div>
+    </div>
+    <div class="skill-area">
+        <h3>玩家B技能 U/I/O | P回能</h3>
+        <div class="skill-buttons" id="skillBoxB"></div>
+    </div>
+</div>
+
+<!-- 战斗日志+历史 -->
+<div class="log-wrap">
+    <div class="log-box">
+        <h3>本场战斗日志</h3>
+        <div id="log"></div>
+    </div>
+    <div class="history-box">
+        <h3>历史对战记录</h3>
+        <div id="historyLog"></div>
+    </div>
+</div>
+
+<script>
+// ================== 数据模型 ==================
+class Skill {
+    constructor(name, cost, damage, heal, shield, energyGain = 0, iconUrl = "") {
+        this.name = name;
+        this.cost = cost;
+        this.damage = damage;
+        this.heal = heal;
+        this.shield = shield;
+        this.energyGain = energyGain;
+        this.icon = iconUrl;
+    }
+}
+class Fighter {
+    constructor(name, hp, energy, maxEnergy) {
+        this.name = name;
+        this.maxHp = hp;
+        this.hp = hp;
+        this.maxEnergy = maxEnergy;
+        this.energy = energy;
+        this.shield = 0;
+    }
+    takeDamage(dmg) {
+        let actual = dmg;
+        if (this.shield > 0) {
+            const block = Math.min(this.shield, dmg);
+            actual -= block;
+            this.shield -= block;
+        }
+        this.hp -= actual;
+        if (this.hp < 0) this.hp = 0;
+        return actual;
+    }
+    heal(amount) {
+        this.hp += amount;
+        if (this.hp > this.maxHp) this.hp = this.maxHp;
+    }
+    addShield(amount) { this.shield += amount }
+    addEnergy(amount) {
+        this.energy += amount;
+        if (this.energy > this.maxEnergy) this.energy = this.maxEnergy;
+    }
+    consumeEnergy(cost) {
+        if (this.energy >= cost) { this.energy -= cost; return true }
+        return false;
+    }
+    regen() { this.addEnergy(10) }
+    isAlive() { return this.hp > 0 }
+}
+class Equip {
+    constructor(name, hpAdd, dmgAdd) {
+        this.name = name;
+        this.hpAdd = hpAdd;
+        this.dmgAdd = dmgAdd;
+    }
+}
+// 配置
+const levelConfig = [
+    { name: "普通对战", dmgRate: 1 },
+    { name: "激烈对战", dmgRate: 1.4 },
+    { name: "极限对战", dmgRate: 1.8 }
+];
+const equipLibrary = [
+    new Equip("生命指环", 30, 0),
+    new Equip("锋利匕首", 0, 8),
+    new Equip("全能胸甲", 20, 5)
+];
+const skillLibrary = [
+    new Skill("巡飞弹", 30, 75, 0, 0, 0, "https://picsum.photos/id/1/40/40"),
+    new Skill("激素枪", 0, 0, 20, 1, 0, "https://picsum.photos/id/2/40/40"),
+    new Skill("末影水晶", 20, 35, 0, 2, 0, "https://picsum.photos/id/3/40/40"),
+    new Skill("蒲老师", 20, 0, 50, 5, 0, "https://picsum.photos/id/4/40/40"),
+    new Skill("重击", 10, 25, 0, 0, 0, "https://picsum.photos/id/5/40/40")
+];
+
+// ================== 全局变量 ==================
+let playerA, playerB;
+let skillsA, skillsB;
+let currentLevel = 0;
+let playerEquips = [];
+let battleHistory = JSON.parse(localStorage.getItem("battleHistory")) || [];
+const logDom = document.getElementById("log");
+const historyDom = document.getElementById("historyLog");
+const floatLayer = document.getElementById("floatLayer");
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+let canvasW, canvasH;
+
+// 角色画布实体（带动画状态）
+class GameChar {
+    constructor(isPlayerA) {
+        this.isA = isPlayerA;
+        // 位置
+        this.x = isPlayerA ? 60 : canvasW - 110;
+        this.y = 160;
+        this.width = 48;
+        this.height = 64;
+        this.speed = 4;
+        // 动作状态 idle/walk/attack/hurt
+        this.state = "idle";
+        this.animTimer = 0;
+        this.attackCd = 0;
+        this.hurtCd = 0;
+        // 朝向
+        this.flip = isPlayerA ? false : true;
+        // 颜色区分
+        this.color = isPlayerA ? "#38b070" : "#f268a8";
+    }
+    // 移动逻辑
+    move(keys) {
+        let dx = 0, dy = 0;
+        if (this.isA) {
+            if (keys.has("a")) dx -= this.speed;
+            if (keys.has("d")) dx += this.speed;
+            if (keys.has("w")) dy -= this.speed;
+            if (keys.has("s")) dy += this.speed;
+        } else {
+            if (keys.has("arrowleft")) dx -= this.speed;
+            if (keys.has("arrowright")) dx += this.speed;
+            if (keys.has("arrowup")) dy -= this.speed;
+            if (keys.has("arrowdown")) dy += this.speed;
+        }
+        // 转向
+        if (dx < 0) this.flip = true;
+        if (dx > 0) this.flip = false;
+        // 边界限制
+        this.x = Math.max(0, Math.min(canvasW - this.width, this.x + dx));
+        this.y = Math.max(100, Math.min(canvasH - this.height, this.y + dy));
+        // 更新状态
+        if (this.hurtCd > 0) this.state = "hurt";
+        else if (this.attackCd > 0) this.state = "attack";
+        else if (dx !== 0 || dy !== 0) this.state = "walk";
+        else this.state = "idle";
+    }
+    triggerAttack() {
+        if (this.attackCd <= 0) this.attackCd = 25;
+    }
+    triggerHurt() {
+        this.hurtCd = 12;
+    }
+    tick() {
+        if (this.attackCd > 0) this.attackCd--;
+        if (this.hurtCd > 0) this.hurtCd--;
+        this.animTimer++;
+    }
+    draw() {
+        ctx.save();
+        // 翻转
+        const cx = this.x + this.width / 2;
+        ctx.translate(cx, this.y);
+        if (this.flip) ctx.scale(-1, 1);
+        ctx.translate(-cx, -this.y);
+
+        // 受伤闪烁
+        if (this.state === "hurt" && this.hurtCd % 3 < 2) ctx.globalAlpha = 0.4;
+        // 身体
+        ctx.fillStyle = this.color;
+        ctx.fillRect(this.x + 8, this.y + 12, 32, 40);
+        // 头
+        ctx.beginPath();
+        ctx.arc(this.x + 24, this.y + 10, 12, 0, Math.PI * 2);
+        ctx.fillStyle = this.color;
+        ctx.fill();
+        // 手脚动画
+        const off = Math.sin(this.animTimer * 0.25) * 4;
+        ctx.fillRect(this.x + 4, this.y + 20 + off, 8, 20);
+        ctx.fillRect(this.x + 36, this.y + 20 - off, 8, 20);
+        ctx.fillRect(this.x + 10, this.y + 48 + off / 2, 10, 14);
+        ctx.fillRect(this.x + 28, this.y + 48 - off / 2, 10, 14);
+
+        // 攻击特效线条
+        if (this.state === "attack") {
+            ctx.strokeStyle = "#fff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(this.x + this.width, this.y + 24);
+            ctx.lineTo(this.x + this.width + 35, this.y + 24);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+// ================== 全局画布角色 & 按键 ==================
+let charA, charB;
+const keySet = new Set();
+
+// ================== 工具函数 ==================
+function showFloatText(text, x, y, isHeal = false) {
+    const div = document.createElement("div");
+    div.className = "float-dmg " + (isHeal ? "float-heal" : "float-hurt");
+    div.innerText = text;
+    div.style.left = x + "px";
+    div.style.top = y + "px";
+    floatLayer.appendChild(div);
+    setTimeout(() => div.remove(), 900);
+}
+function addLog(text, cls = "") {
+    const div = document.createElement("div");
+    div.className = "log-item " + cls;
+    div.innerHTML = text;
+    logDom.appendChild(div);
+    logDom.scrollTop = logDom.scrollHeight;
+}
+function refreshHistory() {
+    historyDom.innerHTML = "";
+    if (battleHistory.length === 0) {
+        historyDom.innerHTML = "<div class='log-item'>暂无对战记录</div>";
+        return;
+    }
+    battleHistory.forEach((item, idx) => {
+        const d = document.createElement("div");
+        d.className = "log-item";
+        d.innerHTML = `第${idx + 1}场 | ${item.level} | ${item.result}`;
+        historyDom.appendChild(d);
+    })
+}
+function randomSkills(n) {
+    const arr = [...skillLibrary];
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr.slice(0, n);
+}
+// 存档
+function saveData() {
+    const saveObj = { currentLevel, equips: playerEquips, history: battleHistory }
+    localStorage.setItem("battleSave", JSON.stringify(saveObj));
+    alert("存档保存成功！");
+}
+function loadData() {
+    const str = localStorage.getItem("battleSave");
+    if (!str) { alert("无存档数据"); return }
+    const data = JSON.parse(str);
+    currentLevel = data.currentLevel;
+    playerEquips = data.equips;
+    battleHistory = data.history;
+    refreshHistory();
+    alert("读取存档成功，点击重启战斗生效");
+}
+
+// ================== UI刷新 ==================
+function refreshUI() {
+    // A面板
+    const aHpRate = Number((playerA.hp / playerA.maxHp * 100).toFixed(2));
+    document.getElementById("aHpBar").style.width = aHpRate + "%";
+    document.getElementById("aHpText").innerText = `${playerA.hp}/${playerA.maxHp}`;
+    const aShieldRate = Math.min(playerA.shield / 100 * 100, 100);
+    document.getElementById("aShieldBar").style.width = aShieldRate + "%";
+    document.getElementById("aShieldText").innerText = playerA.shield;
+    const aEgRate = Number((playerA.energy / playerA.maxEnergy * 100).toFixed(2));
+    document.getElementById("aEnergyBar").style.width = aEgRate + "%";
+    document.getElementById("aEnergyText").innerText = `${playerA.energy}/${playerA.maxEnergy}`;
+    // B面板
+    const bHpRate = Number((playerB.hp / playerB.maxHp * 100).toFixed(2));
+    document.getElementById("bHpBar").style.width = bHpRate + "%";
+    document.getElementById("bHpText").innerText = `${playerB.hp}/${playerB.maxHp}`;
+    const bShieldRate = Math.min(playerB.shield / 100 * 100, 100);
+    document.getElementById("bShieldBar").style.width = bShieldRate + "%";
+    document.getElementById("bShieldText").innerText = playerB.shield;
+    const bEgRate = Number((playerB.energy / playerB.maxEnergy * 100).toFixed(2));
+    document.getElementById("bEnergyBar").style.width = bEgRate + "%";
+    document.getElementById("bEnergyText").innerText = `${playerB.energy}/${playerB.maxEnergy}`;
+    renderSkillBtns();
+}
+function renderSkillBtns() {
+    // A技能按钮（标注Q/E/R/F）
+    const boxA = document.getElementById("skillBoxA");
+    boxA.innerHTML = "";
+    const btnRecA = document.createElement("button");
+    btnRecA.className = "skill-btn";
+    btnRecA.innerHTML = `<img src="https://picsum.photos/id/9/40/40">F.回能量 +20`;
+    btnRecA.onclick = () => useRecover("A");
+    boxA.appendChild(btnRecA);
+    skillsA.forEach((sk, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "skill-btn";
+        btn.innerHTML = `<img src="${sk.icon}">${['Q', 'E', 'R'][idx]}.${sk.name} 耗${sk.cost}`;
+        btn.disabled = playerA.energy < sk.cost;
+        btn.onclick = () => useSkill("A", sk);
+        boxA.appendChild(btn);
+    })
+    // B技能按钮（标注U/I/O/P）
+    const boxB = document.getElementById("skillBoxB");
+    boxB.innerHTML = "";
+    const btnRecB = document.createElement("button");
+    btnRecB.className = "skill-btn";
+    btnRecB.innerHTML = `<img src="https://picsum.photos/id/9/40/40">P.回能量 +20`;
+    btnRecB.onclick = () => useRecover("B");
+    boxB.appendChild(btnRecB);
+    skillsB.forEach((sk, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "skill-btn";
+        btn.innerHTML = `<img src="${sk.icon}">${['U', 'I', 'O'][idx]}.${sk.name} 耗${sk.cost}`;
+        btn.disabled = playerB.energy < sk.cost;
+        btn.onclick = () => useSkill("B", sk);
+        boxB.appendChild(btn);
+    })
+}
+function renderLevelModal() {
+    const list = document.getElementById("levelList");
+    list.innerHTML = "";
+    levelConfig.forEach((lv, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "level-item";
+        btn.innerText = `难度${idx + 1}：${lv.name} 伤害倍率${lv.dmgRate}`;
+        btn.onclick = () => {
+            currentLevel = idx;
+            document.getElementById("levelModal").classList.add("hide");
+            restartGame();
+        }
+        list.appendChild(btn);
+    })
+}
+
+// ================== 战斗逻辑 ==================
+function useRecover(who) {
+    if (who === "A") {
+        playerA.addEnergy(20);
+        addLog(`<span class="playerA-log">玩家A使用回能，+20能量</span>`, "energy-text");
+    } else {
+        playerB.addEnergy(20);
+        addLog(`<span class="playerB-log">玩家B使用回能，+20能量</span>`, "energy-text");
+    }
+    refreshUI();
+    checkGameOver();
+}
+function useSkill(attacker, skill) {
+    const rate = levelConfig[currentLevel].dmgRate;
+    let bonusDmg = 0;
+    playerEquips.forEach(e => bonusDmg += e.dmgAdd);
+    let self, target, atkChar, defChar, logCls;
+    if (attacker === "A") {
+        self = playerA; target = playerB;
+        atkChar = charA; defChar = charB;
+        logCls = "playerA-log";
+    } else {
+        self = playerB; target = playerA;
+        atkChar = charB; defChar = charA;
+        logCls = "playerB-log";
+    }
+    addLog(`<span class="${logCls}">${attacker === "A" ? "玩家A" : "玩家B"}释放【${skill.name}】</span>`);
+    // 能量不足反噬
+    if (skill.cost > 0 && !self.consumeEnergy(skill.cost)) {
+        const hurt = self.takeDamage(10);
+        defChar.triggerHurt();
+        addLog(`<span class="damage">能量不足反噬，自损${hurt}血量</span>`);
+        showFloatText(`-${hurt}`, window.innerWidth / 2, 260, false);
+        refreshUI();
+        checkGameOver();
+        return;
+    }
+    // 触发攻击动画
+    atkChar.triggerAttack();
+    // 伤害计算
+    let totalDmg = Math.floor((skill.damage + bonusDmg) * rate);
+    if (totalDmg > 0) {
+        const real = target.takeDamage(totalDmg);
+        defChar.triggerHurt();
+        addLog(`<span class="damage">造成${real}点伤害</span>`);
+        showFloatText(`-${real}`, window.innerWidth / 2, 240, false);
+    }
+    // 治疗/护盾/额外能量
+    if (skill.heal > 0) {
+        self.heal(skill.heal);
+        addLog(`<span class="heal">自身恢复${skill.heal}生命</span>`);
+        showFloatText(`+${skill.heal}`, window.innerWidth / 2, 300, true);
+    }
+    if (skill.shield > 0) {
+        self.addShield(skill.shield);
+        addLog(`<span class="shield-text">获得${skill.shield}护盾</span>`);
+    }
+    if (skill.energyGain > 0) {
+        self.addEnergy(skill.energyGain);
+        addLog(`<span class="energy-text">额外+${skill.energyGain}能量</span>`);
+    }
+    refreshUI();
+    checkGameOver();
+}
+function checkGameOver() {
+    if (!playerA.isAlive() || !playerB.isAlive()) {
+        const boxA = document.getElementById("skillBoxA");
+        const boxB = document.getElementById("skillBoxB");
+        boxA.innerHTML = ""; boxB.innerHTML = "";
+        let resText, resStr;
+        if (!playerA.isAlive() && playerB.isAlive()) {
+            resText = "<div class='lose'>玩家A战败，玩家B胜利！</div>";
+            resStr = "玩家B获胜";
+        } else if (!playerB.isAlive() && playerA.isAlive()) {
+            resText = "<div class='win'>玩家B战败，玩家A胜利！</div>";
+            resStr = "玩家A获胜";
+        } else {
+            resText = "<div class='lose'>双方同时阵亡，平局！</div>";
+            resStr = "平局";
+        }
+        boxA.innerHTML = resText;
+        battleHistory.push({
+            level: levelConfig[currentLevel].name,
+            result: resStr,
+            time: new Date().toLocaleString()
+        })
+        localStorage.setItem("battleHistory", JSON.stringify(battleHistory));
+        refreshHistory();
+    }
+}
+
+// ================== 画布渲染循环 ==================
+function resizeCanvas() {
+    const wrap = document.querySelector(".game-canvas-wrap");
+    canvas.width = wrap.clientWidth;
+    canvas.height = wrap.clientHeight;
+    canvasW = canvas.width;
+    canvasH = canvas.height;
+}
+function gameLoop() {
+    ctx.clearRect(0, 0, canvasW, canvasH);
+    // 更新角色移动、动画计时器
+    charA.move(keySet);
+    charB.move(keySet);
+    charA.tick();
+    charB.tick();
+    // 绘制双方角色
+    charA.draw();
+    charB.draw();
+    requestAnimationFrame(gameLoop);
+}
+
+// ================== 键盘监听【全部替换新键位】 ==================
+document.addEventListener("keydown", e => {
+    const k = e.key.toLowerCase();
+    keySet.add(k);
+    // ====== 玩家A Q E R F ======
+    if (k === "q") useSkill("A", skillsA[0]);
+    if (k === "e") useSkill("A", skillsA[1]);
+    if (k === "r") useSkill("A", skillsA[2]);
+    if (k === "f") useRecover("A");
+
+    // ====== 玩家B U I O P ======
+    if (k === "u") useSkill("B", skillsB[0]);
+    if (k === "i") useSkill("B", skillsB[1]);
+    if (k === "o") useSkill("B", skillsB[2]);
+    if (k === "p") useRecover("B");
+})
+document.addEventListener("keyup", e => {
+    keySet.delete(e.key.toLowerCase());
+})
+
+// ================== 重启初始化 ==================
+function restartGame() {
+    logDom.innerHTML = "";
+    // 正常基础血量100，装备小幅加成
+    let baseHp = 100;
+    playerEquips.forEach(e => baseHp += e.hpAdd);
+    playerA = new Fighter("玩家A", baseHp, 50, 100);
+    playerB = new Fighter("玩家B", baseHp, 50, 100);
+    skillsA = randomSkills(3);
+    skillsB = randomSkills(3);
+    // 重置画布角色实体
+    charA = new GameChar(true);
+    charB = new GameChar(false);
+    addLog("双人对战开始！WASD/方向键移动，QERF / UIOP释放技能");
+    refreshUI();
+}
+
+// 绑定按钮事件
+function bindBtn() {
+    document.getElementById("restartBtn").onclick = restartGame;
+    document.getElementById("saveBtn").onclick = saveData;
+    document.getElementById("loadBtn").onclick = loadData;
+    document.getElementById("levelBtn").onclick = () => {
+        renderLevelModal();
+        document.getElementById("levelModal").classList.remove("hide");
+    }
+    document.getElementById("closeLevelModal").onclick = () => {
+        document.getElementById("levelModal").classList.add("hide");
+    }
+}
+
+window.onload = () => {
+    bindBtn();
+    refreshHistory();
+    playerEquips = [equipLibrary[0], equipLibrary[1]];
+    renderLevelModal();
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    restartGame();
+    gameLoop();
+}
+</script>
+</body>
+</html>
